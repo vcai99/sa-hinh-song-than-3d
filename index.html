@@ -254,13 +254,13 @@ const CAD_ISLANDS = [
   // I10: Dải dài dưới + khối chữ L bài vuông góc
   polyArc([[-59.2, 25.0, .4], [-10.5, 25.0, .8], [-10.5, 37.0, .8], [18.2, 37.0, .8], [18.2, 29.0, .8], [38.8, 29.0, 2.2], [38.8, 44.6, 2.2], [-10.5, 44.6, .8], [-10.5, 27.3, .8], [-59.2, 27.3, .4]]),
   // I11: Dải phân cách ngang bài vuông góc
-  rectR(6.5, 9.0, 42.7, 11.7, 1.3, 1.3, 1.3, 1.3),
+  rectR(7.3, 9.0, 41.0, 11.7, 1.3, 1.3, 1.3, 1.3),
   // I12: Đảo chữ nhật bo góc cạnh ngã tư
   rectR(-4.7, 9.2, 7.1, 26.1, 2.5, .8, .8, 3.2),
   // I13: Đảo chữ nhật bài vuông góc
   rectR(12.0, 16.7, 38.2, 24.9, .8, 2.5, 2.5, .8),
   // I14: Dải phân cách dọc bên phải
-  rectR(34.9, -25.0, 37.5, 2.2, 1.3, 1.3, 1.3, 1.3)
+  rectR(35.3, -25.0, 37.2, 2.2, .95, .95, .95, .95)
 ];
 const islands = CAD_ISLANDS.map(poly => poly.map(q => [q[0], q[1]]));
 const islandsOrig = islands.map(p => p.map(q => q.slice()));
@@ -555,113 +555,39 @@ const car = makeCar();
 DATA.cars.forEach(([x, y, a], i) => { if (i === 6) return; const c = makeCar(0x59616b, false), [wx, wz] = P([x, y]); c.position.set(wx, 0, wz); c.rotation.y = -a * Math.PI / 180 + (i % 2 ? Math.PI : 0); });
 DATA.trucks.forEach(([x, y, a], i) => { if (i === 5) return; const t = makeTruck(), [wx, wz] = P([x, y]); t.position.set(wx, 0, wz); t.rotation.y = -a * Math.PI / 180; });
 
-/* ===== Mặt sân CAD sắc nét 3840×2160 (không méo ảnh) + cỏ, cây ===== */
+/* ===== Tải ảnh: mặt sân, cỏ, cây ===== */
 let mask = null;
-function buildCADGround() {
-  const CW = 3840, CH = 2160, S = 20; // 20 px = 1 m
-  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
-  const g = c.getContext('2d');
-  const cx = x => CW / 2 + x * S, cz = z => CH / 2 + z * S;
+const img = new Image();
+img.onload = () => {
+  photoTex.image = img; photoTex.needsUpdate = true;
+  const c = document.createElement('canvas'); c.width = IW; c.height = IH;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  mask = g.getImageData(0, 0, IW, IH).data;
+  buildGreens();
+};
+img.src = 'ground.jpg';
 
-  // 1. Nền nhựa đường mịn + hạt nhám nhẹ
-  g.fillStyle = '#686c6e'; g.fillRect(0, 0, CW, CH);
-  g.fillStyle = 'rgba(255,255,255,.025)';
-  for (let i = 0; i < 18000; i++) g.fillRect((rnd() * CW) | 0, (rnd() * CH) | 0, 2, 2);
-  g.fillStyle = 'rgba(0,0,0,.03)';
-  for (let i = 0; i < 18000; i++) g.fillRect((rnd() * CW) | 0, (rnd() * CH) | 0, 2, 2);
-
-  // 2. Vỉa hè bê tông xung quanh + sân đỗ dưới
-  g.fillStyle = '#9b988e';
-  g.fillRect(0, 0, cx(-66), CH);
-  g.fillRect(cx(46), 0, CW - cx(46), CH);
-  g.fillRect(cx(-66), 0, cx(46) - cx(-66), cz(-46));
-  g.fillRect(cx(-66), cz(48), cx(46) - cx(-66), CH - cz(48));
-
-  // 3. Nền bê tông sáng trong các chuồng ghép dọc & làn bài thi
-  g.fillStyle = '#8b8980';
-  const pad = (x0, z0, x1, z1) => g.fillRect(cx(x0), cz(z0), (x1 - x0) * S, (z1 - z0) * S);
-  pad(-49.0, -38.4, -40.5, -16.5); pad(-40.5, -27.4, -32.5, -24.5); // chuồng lớn 1 + ngách T
-  pad(-30.5, -38.4, -21.5, -16.5); pad(-21.5, -27.4, -13.5, -24.5); // chuồng lớn 2 + ngách T
-  pad(-51.3, -14.2, -45.8, 1.0);   pad(-55.8, -10.0, -51.3, -7.2);  // chuồng nhỏ 1 + ngách T
-  pad(-39.6, -14.2, -34.0, 1.0);   pad(-44.2, -10.0, -39.6, -7.2);  // chuồng nhỏ 2 + ngách T
-  pad(-27.8, -14.2, -21.5, 1.0);   pad(-32.5, -10.0, -27.8, -7.2);  // chuồng nhỏ 3 + ngách T
-  pad(7.1, 11.7, 38.2, 37.0);                                       // làn bài vuông góc
-  // Làn bê tông cong chữ S
-  g.strokeStyle = '#8b8980'; g.lineWidth = 6.2 * S; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.beginPath(); g.moveTo(cx(1.5), cz(-21.5)); g.bezierCurveTo(cx(1.5), cz(-13.0), cx(14.5), cz(-14.5), cx(14.5), cz(-5.0)); g.stroke();
-  g.beginPath(); g.moveTo(cx(12.8), cz(-35.5)); g.bezierCurveTo(cx(12.8), cz(-27.0), cx(32.0), cz(-28.0), cx(32.0), cz(-20.0)); g.stroke();
-
-  // 4. Vạch kẻ đường chính (trắng & vàng)
-  g.strokeStyle = 'rgba(240,242,238,.85)'; g.lineWidth = .22 * S;
-  g.strokeRect(cx(-64), cz(-44.5), 108 * S, 91.5 * S); // đường viền sân chính
-  g.strokeStyle = '#e5b832'; g.lineWidth = .22 * S;
-  g.beginPath(); g.moveTo(cx(-66), cz(-46)); g.lineTo(cx(-66), cz(48)); g.stroke(); // vạch vàng phía tây
-
-  // Vạch đứt chia làn đường trục chính
-  g.strokeStyle = 'rgba(242,244,240,.75)'; g.lineWidth = .18 * S; g.setLineDash([2.2 * S, 2.2 * S]);
-  g.beginPath();
-  g.moveTo(cx(-60), cz(5.8)); g.lineTo(cx(-12.5), cz(5.8));
-  g.moveTo(cx(-4.0), cz(5.8)); g.lineTo(cx(42), cz(5.8));
-  g.moveTo(cx(-8.1), cz(-43)); g.lineTo(cx(-8.1), cz(1.5));
-  g.moveTo(cx(-8.1), cz(10.0)); g.lineTo(cx(-8.1), cz(44));
-  g.stroke(); g.setLineDash([]);
-
-  // 4 vạch đi bộ (crosswalk) tại ngã tư trung tâm (-11.5..-4.7, 2.5..9.2)
-  g.fillStyle = 'rgba(244,245,242,.88)';
-  for (let i = 0; i < 6; i++) {
-    g.fillRect(cx(-11.2 + i * 1.15), cz(2.8), .55 * S, 2.6 * S);
-    g.fillRect(cx(-11.2 + i * 1.15), cz(6.3), .55 * S, 2.6 * S);
-    g.fillRect(cx(-12.8), cz(2.9 + i * 1.05), 2.4 * S, .52 * S);
-    g.fillRect(cx(-5.6), cz(2.9 + i * 1.05), 2.4 * S, .52 * S);
-  }
-
-  // Vạch dích dắc & vòng xoay khu dưới trái
-  g.strokeStyle = 'rgba(240,242,238,.6)'; g.lineWidth = .16 * S;
-  g.beginPath(); g.arc(cx(-58), cz(36.5), 6.5 * S, 0, Math.PI * 2); g.stroke();
-  g.beginPath(); g.arc(cx(-58), cz(36.5), 3.6 * S, 0, Math.PI * 2); g.stroke();
-  [33.0, 39.5].forEach(z0 => {
-    g.beginPath(); g.moveTo(cx(-50), cz(z0));
-    for (let k = 0; k < 7; k++) g.lineTo(cx(-50 + (k + 1) * 5.8), cz(z0 + (k % 2 ? -1.8 : 1.8)));
-    g.stroke();
-  });
-
-  // 5. Đổ cỏ xanh mượt bên trong 15 đảo CAD + viền trắng chân vỉa chuẩn xác
-  const drawPoly = (ring, close = true) => {
-    g.beginPath();
-    ring.forEach(([x, z], i) => i ? g.lineTo(cx(x), cz(z)) : g.moveTo(cx(x), cz(z)));
-    if (close) g.closePath();
-  };
-  islands.forEach((ring, ii) => {
-    if (DEL.has(ii)) return;
-    drawPoly(ring, true);
-    g.fillStyle = '#4e7d36'; g.fill();
-  });
-  // Viền trắng chân bó vỉa (trùng 100% tim bó vỉa 3D)
-  g.strokeStyle = '#eceee8'; g.lineWidth = .44 * S; g.lineJoin = 'round';
-  islands.forEach((ring, ii) => { if (!DEL.has(ii) && !HSET.has(ii)) { drawPoly(ring, true); g.stroke(); } });
-  drawPoly(REF, true); g.stroke();
-
-  photoTex.image = c; photoTex.needsUpdate = true;
-}
-buildCADGround();
-buildGreens();
-
-const isGreen = (px, py) => { const [wx, wz] = toW(px, py); return onIsland(wx, wz); };
+const pix = (px, py) => { const i = ((py | 0) * IW + (px | 0)) * 4; return [mask[i], mask[i + 1], mask[i + 2]]; };
+const isGreen = (px, py) => {
+  if (!mask || px < 0 || py < 0 || px >= IW || py >= IH) return false;
+  const [r, gg, b] = pix(px, py); return gg > r + 14 && gg > b + 10;
+};
 function buildGreens() {
   const o = new THREE.Object3D(), col = new THREE.Color();
-  // bụi cỏ 3D rải đều bên trong các đảo CAD (lùi vào trong 0.5m để không đè lên bó vỉa)
+  // bụi cỏ trên đảo
   const spots = [];
-  for (let wz = -42; wz <= 46; wz += .85) for (let wx = -63; wx <= 43; wx += .85) {
-    const jx = wx + (rnd() - .5) * .6, jz = wz + (rnd() - .5) * .6;
-    if (!islands.slice(0, -1).some((p, i) => !DEL.has(i) && i !== 11 && inPoly(jx, jz, p))) continue;
-    if (rnd() < .35) continue;
-    spots.push([jx, jz]);
+  for (let y = 2; y < IH; y += 5) for (let x = 2; x < IW; x += 5) {
+    if (x < 290 || x > 1385 || y < 55 || y > 1000) continue;
+    const jx = x + (rnd() - .5) * 4, jy = y + (rnd() - .5) * 4;
+    if (!isGreen(jx, jy)) continue;
+    const [wx, wz] = toW(jx, jy); if (!islands.slice(0, -1).some(p => inPoly(wx, wz, p))) continue;
+    spots.push([wx, wz, ...pix(jx, jy)]);
   }
   const bush = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), STD(0xffffff, { roughness: 1, flatShading: true }), spots.length);
-  spots.forEach(([x, z], k) => {
-    const s = .3 + rnd() * .22, h = .24 + rnd() * .32;
-    o.position.set(x, .1 + h * .38, z); o.scale.set(s, h * .6, s); o.rotation.set(rnd(), rnd() * 6, 0); o.updateMatrix(); bush.setMatrixAt(k, o.matrix);
-    bush.setColorAt(k, col.setRGB(.26 + rnd() * .1, .45 + rnd() * .14, .17 + rnd() * .08, THREE.SRGBColorSpace));
+  spots.forEach(([x, z, r, g, b], k) => {
+    const s = .32 + rnd() * .2, h = .25 + rnd() * .35;
+    o.position.set(x, .1 + h * .4, z); o.scale.set(s, h * .6, s); o.rotation.set(rnd(), rnd() * 6, 0); o.updateMatrix(); bush.setMatrixAt(k, o.matrix);
+    bush.setColorAt(k, col.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace).multiplyScalar(.85 + rnd() * .35));
   });
   bush.castShadow = bush.receiveShadow = true; scene.add(bush);
   // cây cao quanh sân
@@ -670,11 +596,11 @@ function buildGreens() {
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .2, 1, 6), STD(0x6b5a48), T.length);
   T.forEach(([px, py], k) => {
     const [x, z] = toW(px, py), s = 2.2 + rnd() * 1.3, h = 4.5 + rnd() * 3;
-    const r = 72 + rnd() * 20, gg = 108 + rnd() * 22, b = 50 + rnd() * 12;
+    let [r, g, b] = px > 100 && px < IW && py < IH ? pix(px, py) : [70, 110, 50]; if (!(g > r + 8 && g > b)) [r, g, b] = [72 + rnd() * 20, 108 + rnd() * 20, 52];
     o.rotation.set(0, 0, 0); o.position.set(x, h / 2, z); o.scale.set(1, h, 1); o.updateMatrix(); trunk.setMatrixAt(k, o.matrix);
     for (let j = 0; j < 2; j++) {
       o.position.set(x + (rnd() - .5) * 1.5, h + j * 1.2 + s * .4, z + (rnd() - .5) * 1.5); o.scale.set(s * (1 - j * .25), s * .8 * (1 - j * .2), s * (1 - j * .25)); o.rotation.set(rnd(), rnd() * 6, 0); o.updateMatrix();
-      crown.setMatrixAt(k * 2 + j, o.matrix); crown.setColorAt(k * 2 + j, col.setRGB(r / 255, gg / 255, b / 255, THREE.SRGBColorSpace).multiplyScalar(.8 + rnd() * .3 + j * .1));
+      crown.setMatrixAt(k * 2 + j, o.matrix); crown.setColorAt(k * 2 + j, col.setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace).multiplyScalar(.8 + rnd() * .3 + j * .1));
     }
   });
   crown.castShadow = trunk.castShadow = true; crown.receiveShadow = true; scene.add(crown, trunk);
